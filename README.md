@@ -77,6 +77,7 @@ Main design decisions:
 
 | Method | Path | Purpose |
 | --- | --- | --- |
+| GET | `/api/health` | Server and database status. Returns `503` if the database is not connected |
 | GET | `/api/incidents` | List. Accepts `status`, `severity`, `search`, `page`, `limit` |
 | POST | `/api/incidents` | Create |
 | GET | `/api/incidents/stats` | Summary figures |
@@ -100,8 +101,8 @@ Errors have the form `{ "error": { "message", "details": [{ "field", "message" }
 npm test
 ```
 
-- **23 API tests** run against a real in-memory MongoDB. They cover validation, filters, pagination, the status workflow, simultaneous changes, notes, deletion, statistics and security headers.
-- **20 UI tests** cover filtering, the headline, choosing a severity, searching, paging, editing, connection errors and retry, field errors, resolving an incident and time formatting.
+- **25 API tests** run against a real in-memory MongoDB. They cover validation, filters, pagination, the status workflow, simultaneous changes, notes, deletion, statistics, the health check and security headers.
+- **23 UI tests** cover filtering, the headline, choosing a severity, searching, paging, editing, connection errors and retry, field errors, resolving an incident, adding notes, deleting and time formatting.
 - The main workflow was also run in Chrome, from reporting to deletion, including a 375px mobile layout.
 
 One bug found in the browser run: changing a filter within 300ms of typing a search lost the filter, because the delayed search used old URL parameters. It is fixed and has a regression test.
@@ -116,29 +117,29 @@ One bug found in the browser run: changing a filter within 300ms of typing a sea
 
 ## Code0 usage experience
 
-> **TODO before submitting:** replace each entry below with something you actually did in Code0, then delete this note.
+I used Code0 for three small tasks, after the main app was already built. One went well, one needed fixing and one did not get finished.
 
-### 1. TODO: activity name
+### 1. Health check that also looks at the database
 
-- **What I asked Code0 to do:** TODO
-- **How it helped:** TODO
-- **What I verified myself:** TODO
-- **Final outcome:** TODO (link the commit)
+- **What I asked Code0 to do:** `/api/health` was always saying ok, even if MongoDB was down. I asked it to check the database connection also, and add tests for both cases.
+- **How it helped:** It changed the route in `server/src/app.js` and wrote two tests, one with the database connected and one with it disconnected.
+- **What I verified myself:** I opened `/api/health` in the running app and saw it say connected. The API tests were also run, and all 25 passed.
+- **Final outcome:** It worked and I kept it. Now it gives `503` when the database is not connected. It went in with the [first commit](https://github.com/santhoshi02/fixlog/commit/aac9ca5), together with the rest of the project.
 
-### 2. TODO: activity name
+### 2. Tests for adding a note and deleting an incident
 
-- **What I asked Code0 to do:** TODO
-- **How it helped:** TODO
-- **What I verified myself:** TODO
-- **Final outcome:** TODO (link the commit)
+- **What I asked Code0 to do:** These two things had no UI tests, so I asked it to add them. For delete I wanted both cases, when the user confirms and when they cancel.
+- **How it helped:** It gave me a first draft with three tests, so the structure was there to start from.
+- **What I verified myself:** I did not commit the draft directly, I got it checked first. All three tests were failing. The fake API was sending back only the note and not the full incident, the confirm popup was mocked in a wrong way, and one check could never fail.
+- **Final outcome:** My Code0 tokens were over by then, so I used Claude Code to fix the tests. After that each feature was broken on purpose to see if its test fails, and it did. All 23 UI tests pass now ([commit](https://github.com/santhoshi02/fixlog/commit/af686ec)).
 
-### 3. TODO: activity name
+### 3. Clearer message when a form has errors (not finished)
 
-- **What I asked Code0 to do:** TODO
-- **How it helped:** TODO
-- **What I verified myself:** TODO
-- **Final outcome:** TODO (link the commit)
+- **What I asked Code0 to do:** The forms only say "Validation failed" on top. I asked it to change this to "Please fix the highlighted fields" in all three forms.
+- **How it helped:** Not much this time. I thought it was done, but no change had reached the project files, and then my tokens got over.
+- **What I verified myself:** The project was checked after the prompt, and the forms still had the old message.
+- **Final outcome:** Not added. The errors beside each field still work, so the form is usable. What I learned is to check the actual files and not just trust that the tool is done.
 
 ### Other AI tools
 
-The initial version of this project was generated with Claude Code.
+I used Claude Code for a big part of this project. It generated the first version, and after that it did the bug fixes, the redesign and most of the tests. It also corrected the Code0 tests above and helped me write this README.
