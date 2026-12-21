@@ -166,6 +166,56 @@ describe('incident detail', () => {
   });
 });
 
+describe('adding a note', () => {
+  it('adds a note and shows it in the timeline', async () => {
+    const note = { message: 'Checking logs', author: 'Asha' };
+    mockApi((_url, options) => {
+      if (options.method !== 'POST') return json(incident);
+      // The API answers with the whole incident, including the new entry.
+      const entry = { ...JSON.parse(options.body), _id: 'n1', type: 'note', createdAt: '2026-01-01T02:00:00Z' };
+      return json({ ...incident, timeline: [...incident.timeline, entry] }, 201);
+    });
+    open(`/incidents/${incident._id}`);
+    await userEvent.type(await screen.findByLabelText('Add a note'), note.message);
+    await userEvent.type(screen.getByLabelText(/Your name/), note.author);
+    await userEvent.click(screen.getByRole('button', { name: 'Add note' }));
+    expect(await screen.findByText(note.message, { selector: '.entry p' })).toBeTruthy();
+    expect(screen.getByText(/^Asha,/)).toBeTruthy();
+    const [url, options] = fetch.mock.calls.at(-1);
+    expect(url).toBe(`/api/incidents/${incident._id}/notes`);
+    expect(JSON.parse(options.body)).toEqual(note);
+  });
+});
+
+describe('deleting an incident', () => {
+  const deletes = () => fetch.mock.calls.filter(([, options]) => options.method === 'DELETE').map(([url]) => url);
+  const mockDelete = () =>
+    mockApi((url, options) => {
+      if (options.method === 'DELETE') return new Response(null, { status: 204 });
+      if (url.endsWith('/stats')) return json(stats);
+      return json(url.endsWith(incident._id) ? incident : { items: [], total: 0, page: 1, pages: 1 });
+    });
+
+  it('deletes the incident and returns to the list when the user confirms', async () => {
+    mockDelete();
+    vi.stubGlobal('confirm', vi.fn(() => true));
+    open(`/incidents/${incident._id}`);
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+    expect(await screen.findByText('No incidents yet')).toBeTruthy();
+    expect(deletes()).toEqual([`/api/incidents/${incident._id}`]);
+  });
+
+  it('keeps the incident when the user cancels', async () => {
+    mockDelete();
+    vi.stubGlobal('confirm', vi.fn(() => false));
+    open(`/incidents/${incident._id}`);
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(deletes()).toEqual([]);
+    expect(screen.getByRole('heading', { name: incident.title })).toBeTruthy();
+  });
+});
+
 describe('formatDuration', () => {
   it.each([[10_000, 'under 1m'], [45 * 60_000, '45m'], [90 * 60_000, '1h 30m'], [26 * 3_600_000, '1d 2h'], [48 * 3_600_000, '2d']])(
     'formats %i ms as %s',
