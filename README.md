@@ -89,6 +89,12 @@ Main design decisions:
 
 Errors have the form `{ "error": { "message", "details": [{ "field", "message" }] } }`. The API uses `400` for invalid input, `404` for a missing incident and `409` for a status change that is not allowed.
 
+## Demo
+
+Reporting an incident, investigating it, adding a note and resolving it:
+
+![Recording of an incident going from reported to resolved](docs/demo.gif)
+
 ## Screenshots
 
 | Incident detail | Validation | Mobile |
